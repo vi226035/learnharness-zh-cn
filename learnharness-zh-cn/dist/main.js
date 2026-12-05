@@ -147,6 +147,19 @@ const TABLE = {
 	"Comments can contain up to 8,000 characters.": "评论最多可包含 8,000 个字符。",
 	"Common families — installed fonts could not be read": "常见字体族 — 无法读取已安装字体",
 	"Community plugins": "社区插件",
+	"Community plugins are off.": "社区插件已停用。",
+	"Community plugins run unreviewed third-party code. They are not sandboxed and can read or change local files, including your chats and credentials, and make network requests.": "社区插件运行未经审核的第三方代码。它们没有沙箱隔离，可以读取或修改本地文件（包括聊天和凭据），也可以发起网络请求。",
+	"Restricted mode": "受限模式",
+	"Turn on restricted mode": "开启受限模式",
+	"Turn off community plugins without changing your saved choices.": "停用社区插件，同时保留已保存的选择。",
+	"Exit restricted mode": "退出受限模式",
+	"Exiting restricted mode resumes any plugins you previously enabled.": "退出受限模式后，之前启用的插件将恢复运行。",
+	"Community catalog": "社区插件目录",
+	"Find and install plugins made by the community.": "查找并安装社区开发的插件。",
+	"Browse": "浏览",
+	"Authoring skill": "插件开发技能",
+	"Manual installation": "手动安装",
+	"Installed plugins": "已安装的插件",
 	"Compact session list": "紧凑会话列表",
 	"Compacting context": "正在压缩上下文",
 	"Compaction threshold": "压缩阈值",
@@ -981,6 +994,7 @@ const RULES = [
 ];
 
 const STORAGE_KEY = "zh-cn-localization:enabled";
+const SYSTEM_FONT_ATTR = "data-lh-zh-cn-system-font";
 
 const SKIP_TEXT = [
 	".lh-prose",
@@ -1024,7 +1038,7 @@ const SKIP_ATTRS = [
  * 无障碍名称是界面文案，但 svg 内部不该继续扫（图形标注属于内容）；contenteditable
  * 输入区的 placeholder 同理，里面的正文则由 SKIP_TEXT 挡住。
  */
-const OPAQUE_ATTRS = ["svg", "math", ".katex", "[contenteditable=true]"].join(",");
+const OPAQUE_ATTRS = ["svg", "[contenteditable=true]"].join(",");
 
 /** 需要翻译的 DOM 属性：aria-label/title 等来自源码里的硬编码文案，data-placeholder 是输入框占位符。 */
 const ATTRS = ["placeholder", "title", "aria-label", "alt", "aria-description", "data-placeholder"];
@@ -1122,8 +1136,11 @@ export function activate(context) {
 		node.data = next;
 	}
 
+	function canTranslateAttrs(el) {
+		return !el.closest(SKIP_ATTRS) && !el.parentElement?.closest(OPAQUE_ATTRS);
+	}
+
 	function applyAttrs(el) {
-		if (!el || el.nodeType !== 1 || !el.getAttribute) return;
 		for (const name of ATTRS) {
 			const value = el.getAttribute(name);
 			if (!value) continue;
@@ -1141,10 +1158,9 @@ export function activate(context) {
 
 	/** 只扫属性的遍历：允许下潜到正文里，因为那里的按钮/输入框带的是界面文案。 */
 	function walkAttrs(node) {
-		if (!node || node.nodeType !== 1) return;
-		applyAttrs(node);
 		// 硬跳过：这些是内容，自己的属性也不动。
 		if (node.matches(SKIP_ATTRS)) return;
+		applyAttrs(node);
 		// 只译自身（svg 的 aria-label 是界面文案），内部不再下潜。
 		if (node.matches(OPAQUE_ATTRS)) return;
 		for (let child = node.firstElementChild; child; child = child.nextElementSibling) walkAttrs(child);
@@ -1157,8 +1173,8 @@ export function activate(context) {
 			return;
 		}
 		if (root.nodeType !== 1) return;
-		walkAttrs(root);
-		if (root.matches(SKIP_TEXT)) return;
+		if (canTranslateAttrs(root)) walkAttrs(root);
+		if (root.closest(SKIP_TEXT)) return;
 		// 过滤器只负责剪枝，替换动作放在遍历循环里（避免依赖引擎是否执行过滤器回调）。
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
 			acceptNode(node) {
@@ -1176,7 +1192,7 @@ export function activate(context) {
 			if (record.type === "characterData") {
 				applyText(record.target);
 			} else if (record.type === "attributes") {
-				applyAttrs(record.target);
+				if (canTranslateAttrs(record.target)) applyAttrs(record.target);
 			} else if (record.type === "childList") {
 				for (const node of record.addedNodes) sweep(node);
 			}
@@ -1203,6 +1219,7 @@ export function activate(context) {
 	function start() {
 		if (started || !document.body) return;
 		started = true;
+		document.documentElement.setAttribute(SYSTEM_FONT_ATTR, "");
 		sweep(document.body);
 		observer = new MutationObserver(onMutations);
 		observer.observe(document.body, {
@@ -1222,6 +1239,7 @@ export function activate(context) {
 	function stop() {
 		if (!started) return;
 		started = false;
+		document.documentElement.removeAttribute(SYSTEM_FONT_ATTR);
 		if (observer) {
 			observer.disconnect();
 			observer = null;

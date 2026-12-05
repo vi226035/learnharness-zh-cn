@@ -3,10 +3,11 @@
 把 [LearnHarness](https://learnharness.app) 桌面端的界面文案实时替换为简体中文。
 
 - 插件 ID：`zh-cn-localization`
-- 词表规模：930 条固定文案 + 30 条正则规则
+- 词表规模：943 条固定文案 + 30 条正则规则
 - 适用版本：LearnHarness ≥ 0.7.0
 - 实现方式：运行时 DOM 替换（应用本身没有 i18n 框架，文案硬编码在组件里）
-- 仓库：<https://github.com/belladonnamay5/learnharness-zh-cn>
+- 界面字体：系统界面字体，中文优先回退到微软雅黑 UI，常用界面字号增加 1.5 px
+- 仓库：<https://github.com/belladonnamay5-debug/learnharness-zh-cn>
 
 > **想直接装上用**：懒得折腾就下 ZIP 走 [方式三](#方式三直接解压-zip-到插件文件夹)，解压到插件目录即可；有 git 走 [方式一](#方式一直接用预构建产物推荐不需要-node)。
 
@@ -45,15 +46,14 @@
    | macOS | `~/Library/Application Support/LearnHarness/data/plugins` |
    | Linux | `~/.config/LearnHarness/data/plugins` |
 
-2. 把整个仓库放进该目录，**文件夹名必须是插件 ID**：
+2. 把仓库克隆到工作目录：
 
    ```bash
-   cd "%APPDATA%\LearnHarness\data\plugins"
-   git clone https://github.com/belladonnamay5/learnharness-zh-cn.git zh-cn-localization
+   git clone https://github.com/belladonnamay5-debug/learnharness-zh-cn.git
    ```
 
-   没有 git 就用 [方式三](#方式三直接解压-zip-到插件文件夹)：下载 ZIP 解压到同一目录，效果一样。
-   目录里最终应该有 `plugins/zh-cn-localization/dist/manifest.json` 和 `dist/main.js`。
+   把仓库**内层**的 `learnharness-zh-cn/` 文件夹复制到插件目录，将副本命名为 `zh-cn-localization`。
+   最终的 `plugins/zh-cn-localization/dist/` 应包含 `manifest.json`、`main.js` 和 `styles.css`。
 
 3. 打开 LearnHarness → 设置 → **社区插件** → 点 **刷新列表** → 打开「简体中文汉化」的开关。
 
@@ -66,15 +66,15 @@
 需要 Node.js 18+。
 
 ```bash
-git clone https://github.com/belladonnamay5/learnharness-zh-cn.git
-cd learnharness-zh-cn
+git clone https://github.com/belladonnamay5-debug/learnharness-zh-cn.git
+cd learnharness-zh-cn/learnharness-zh-cn
 npm install          # 装 linkedom（只用于测试）
-npm run build        # 生成 dist/main.js + dist/manifest.json
-npm test             # 冒烟测试：11 个翻译样例 + 30 项 DOM 断言
+npm run build        # 生成 dist/main.js、dist/styles.css 和 dist/manifest.json
+npm test             # 检查翻译、DOM 行为和安装流程
 npm run install-plugin
 ```
 
-`install-plugin` 会自动找当前平台的插件目录，把 `dist/` 复制过去并在 `plugins-state.json` 里把开关设为 `true`。目录不在默认位置时手动指定：
+运行 `install-plugin` 前先退出 LearnHarness。安装器会把构建产物复制到当前平台的插件目录，并启用插件。目录不在默认位置时手动指定：
 
 ```bash
 node install.mjs --data-dir "D:/somewhere/LearnHarness/data"
@@ -88,37 +88,14 @@ LEARNHARNESS_DATA_DIR="D:/somewhere/LearnHarness/data" npm run install-plugin
 
 不需要 Node，不需要 git，只要一个压缩包。适合换机器、备份、或发给朋友。
 
-1. 从 [Releases](../../releases) 页下载 `zh-cn-localization.zip`。
-2. 把它**直接解压进插件目录**（路径同方式一的表格）：
-
-   | 平台 | 解压目标 |
-   | --- | --- |
-   | Windows | `%APPDATA%\LearnHarness\data\plugins` |
-   | macOS | `~/Library/Application Support/LearnHarness/data/plugins` |
-   | Linux | `~/.config/LearnHarness/data/plugins` |
-
-   Windows 图形界面：右键 ZIP → **全部解压缩** → 目标填
-   `C:\Users\<你>\AppData\Roaming\LearnHarness\data\plugins` → 解压。
-
-   Windows 命令行：
-
-   ```powershell
-   Expand-Archive "$HOME\Downloads\zh-cn-localization.zip" `
-     -DestinationPath "$env:APPDATA\LearnHarness\data\plugins" -Force
-   ```
-
-   macOS / Linux：
-
-   ```bash
-   unzip zh-cn-localization.zip -d "$HOME/Library/Application Support/LearnHarness/data/plugins"  # macOS
-   unzip zh-cn-localization.zip -d "$HOME/.config/LearnHarness/data/plugins"                       # Linux
-   ```
-
-3. 确认目录层级 —— 压缩包顶层文件夹已经是插件 ID，**不要改名、不要再多套一层**：
+1. 在 GitHub 的 **Code → Download ZIP** 下载当前分支的源码 ZIP，然后解压。
+2. 把解压后的**内层** `learnharness-zh-cn/` 文件夹复制到方式一的插件目录，并将副本命名为 `zh-cn-localization`。
+3. 确认安装目录：
 
    ```
    plugins/zh-cn-localization/dist/manifest.json   ✓
    plugins/zh-cn-localization/dist/main.js         ✓
+   plugins/zh-cn-localization/dist/styles.css      ✓
    ```
 
 4. 打开 LearnHarness → 设置 → **社区插件** → **刷新列表** → 打开「简体中文汉化」。
@@ -142,13 +119,15 @@ LEARNHARNESS_DATA_DIR="D:/somewhere/LearnHarness/data" npm run install-plugin
 ```
 .
 ├── src/runtime.js          # 运行时替换逻辑（TreeWalker + MutationObserver）
-├── translations/zh-CN.json # 词表：930 条精确匹配
+├── src/styles.css          # 汉化界面字体与字号
+├── translations/zh-CN.json # 词表：943 条精确匹配
 ├── build.mjs               # 把词表和正则注入 runtime.js，产出 dist/
 ├── install.mjs             # 一键安装到 LearnHarness 插件目录
 ├── test/                   # 冒烟测试
 ├── dist/                   # 构建产物（已提交，可直接用）
 │   ├── manifest.json
-│   └── main.js
+│   ├── main.js
+│   └── styles.css
 └── package.json
 ```
 

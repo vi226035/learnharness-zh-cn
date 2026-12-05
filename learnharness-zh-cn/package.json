@@ -1,6 +1,6 @@
 {
 	"name": "learnharness-zh-cn",
-	"version": "1.0.0",
+	"version": "1.0.3",
 	"private": true,
 	"type": "module",
 	"description": "LearnHarness 简体中文汉化插件",
@@ -8,15 +8,15 @@
 	"author": "belladonnamay5",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/belladonnamay5/learnharness-zh-cn.git"
+		"url": "git+https://github.com/belladonnamay5-debug/learnharness-zh-cn.git"
 	},
-	"homepage": "https://github.com/belladonnamay5/learnharness-zh-cn#readme",
+	"homepage": "https://github.com/belladonnamay5-debug/learnharness-zh-cn#readme",
 	"bugs": {
-		"url": "https://github.com/belladonnamay5/learnharness-zh-cn/issues"
+		"url": "https://github.com/belladonnamay5-debug/learnharness-zh-cn/issues"
 	},
 	"scripts": {
 		"build": "node build.mjs",
-		"test": "node test/test-translate.mjs && node test/test-dom.mjs",
+		"test": "node test/test-translate.mjs && node test/test-dom.mjs && node test/test-install.mjs",
 		"install-plugin": "node install.mjs"
 	},
 	"devDependencies": {

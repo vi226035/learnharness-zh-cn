@@ -2,7 +2,8 @@
 // 用法：
 //   npm run install-plugin
 //   node install.mjs --data-dir "D:/somewhere/LearnHarness/data"
-import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -10,15 +11,20 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(ROOT, "dist");
 const PLUGIN_ID = "zh-cn-localization";
+const BUILD_FILES = ["main.js", "styles.css", "manifest.json"];
 
-function parseArgs(argv) {
-	const out = { dataDir: null };
+function parseDataDir(argv) {
+	let dataDir = null;
 	for (let i = 0; i < argv.length; i += 1) {
 		const arg = argv[i];
-		if (arg === "--data-dir" || arg === "-d") out.dataDir = argv[i + 1] ?? null;
-		else if (arg.startsWith("--data-dir=")) out.dataDir = arg.slice("--data-dir=".length);
+		if (arg === "--data-dir" || arg === "-d") dataDir = argv[++i];
+		else if (arg.startsWith("--data-dir=")) dataDir = arg.slice("--data-dir=".length);
+		else throw new Error(`未知参数：${arg}`);
+		if (!dataDir?.trim() || dataDir.startsWith("-")) {
+			throw new Error("--data-dir 需要指定 LearnHarness 数据目录");
+		}
 	}
-	return out;
+	return dataDir;
 }
 
 /**
@@ -41,16 +47,12 @@ function defaultDataDir() {
 	return path.join(configHome, "LearnHarness", "data");
 }
 
-const { dataDir: dataDirArg } = parseArgs(process.argv.slice(2));
-const DATA_DIR = dataDirArg ? path.resolve(dataDirArg) : defaultDataDir();
-const TARGET_DIST = path.join(DATA_DIR, "plugins", PLUGIN_ID, "dist");
-const STATE_FILE = path.join(DATA_DIR, "plugins-state.json");
-
-async function readState() {
+async function readState(stateFile) {
 	try {
-		const raw = await readFile(STATE_FILE, "utf8");
+		const raw = await readFile(stateFile, "utf8");
 		const state = JSON.parse(raw);
-		if (!state || typeof state !== "object" || typeof state.enabled !== "object" || state.enabled === null) {
+		if (!state || typeof state.enabled !== "object" || !state.enabled || Array.isArray(state.enabled)
+			|| (state.version !== undefined && state.version !== 1)) {
 			throw new Error("plugins-state.json 结构异常，拒绝改写");
 		}
 		return state;
@@ -61,26 +63,40 @@ async function readState() {
 }
 
 async function main() {
-	const files = await readdir(DIST).catch(() => {
+	const dataDir = path.resolve(parseDataDir(process.argv.slice(2)) ?? defaultDataDir());
+	const targetDist = path.join(dataDir, "plugins", PLUGIN_ID, "dist");
+	const stateFile = path.join(dataDir, "plugins-state.json");
+	const files = await readdir(DIST, { withFileTypes: true }).catch((error) => {
+		if (error.code !== "ENOENT") throw error;
 		throw new Error(`找不到构建产物：${DIST}，请先运行 npm run build`);
 	});
-	for (const required of ["manifest.json", "main.js"]) {
-		if (!files.includes(required)) throw new Error(`dist 不完整（缺 ${required}），请先运行 npm run build`);
+	for (const required of BUILD_FILES) {
+		if (!files.some((file) => file.name === required && file.isFile())) {
+			throw new Error(`dist 不完整（缺 ${required}），请先运行 npm run build`);
+		}
 	}
 
-	await mkdir(TARGET_DIST, { recursive: true });
-	for (const file of files) {
-		await copyFile(path.join(DIST, file), path.join(TARGET_DIST, file));
-	}
-
-	const state = await readState();
+	const state = await readState(stateFile);
 	const before = state.enabled[PLUGIN_ID] ?? "(新增)";
-	state.enabled[PLUGIN_ID] = true;
-	await writeFile(STATE_FILE, `${JSON.stringify(state, null, "\t")}\n`, "utf8");
+	await mkdir(targetDist, { recursive: true });
+	for (const file of BUILD_FILES) {
+		await copyFile(path.join(DIST, file), path.join(targetDist, file));
+	}
 
-	console.log(`已安装到：${TARGET_DIST}`);
-	console.log(`文件：${files.join("、")}`);
-	console.log(`启用状态：${before} → true（见 ${STATE_FILE}）`);
+	if (before !== true) {
+		state.enabled[PLUGIN_ID] = true;
+		const pendingState = `${stateFile}.${randomUUID()}.tmp`;
+		try {
+			await writeFile(pendingState, `${JSON.stringify(state, null, "\t")}\n`, { encoding: "utf8", flag: "wx" });
+			await rename(pendingState, stateFile);
+		} finally {
+			await rm(pendingState, { force: true });
+		}
+	}
+
+	console.log(`已安装到：${targetDist}`);
+	console.log(`文件：${BUILD_FILES.join("、")}`);
+	console.log(`启用状态：${before} → true（见 ${stateFile}）`);
 	console.log("重启 LearnHarness 生效。");
 }
 

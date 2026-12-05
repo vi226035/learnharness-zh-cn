@@ -6,8 +6,9 @@
  * 产物：
  *   dist/main.js         —— 运行时（含内联词表）
  *   dist/manifest.json   —— 插件清单
+ *   dist/styles.css      —— 汉化界面的字体
  */
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { copyFile, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,7 +18,7 @@ const TABLE_FILE = path.join(ROOT, "translations", "zh-CN.json");
 const OUT = path.join(ROOT, "dist");
 
 const PLUGIN_ID = "zh-cn-localization";
-const VERSION = "1.0.0";
+const VERSION = "1.0.3";
 const MIN_APP_VERSION = "0.7.0";
 
 /**
@@ -66,6 +67,7 @@ const MANIFEST = {
 	description: "把 LearnHarness 的界面文案实时替换为简体中文。学习内容、代码块、公式与输入区不会被改动。",
 	author: "belladonnamay5",
 	main: "main.js",
+	styles: "styles.css",
 };
 
 function check(condition, message) {
@@ -100,6 +102,7 @@ async function main() {
 
 	await mkdir(OUT, { recursive: true });
 	await writeFile(path.join(OUT, "main.js"), main, "utf8");
+	await copyFile(path.join(ROOT, "src", "styles.css"), path.join(OUT, MANIFEST.styles));
 	await writeFile(path.join(OUT, "manifest.json"), `${JSON.stringify(MANIFEST, null, "\t")}\n`, "utf8");
 
 	console.log(`翻译条目：${entries.length}`);

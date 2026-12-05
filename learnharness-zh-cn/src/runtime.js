@@ -19,6 +19,7 @@ const TABLE = /*@TABLE@*/{};
 const RULES = /*@RULES@*/[];
 
 const STORAGE_KEY = "zh-cn-localization:enabled";
+const SYSTEM_FONT_ATTR = "data-lh-zh-cn-system-font";
 
 const SKIP_TEXT = [
 	".lh-prose",
@@ -62,7 +63,7 @@ const SKIP_ATTRS = [
  * 无障碍名称是界面文案，但 svg 内部不该继续扫（图形标注属于内容）；contenteditable
  * 输入区的 placeholder 同理，里面的正文则由 SKIP_TEXT 挡住。
  */
-const OPAQUE_ATTRS = ["svg", "math", ".katex", "[contenteditable=true]"].join(",");
+const OPAQUE_ATTRS = ["svg", "[contenteditable=true]"].join(",");
 
 /** 需要翻译的 DOM 属性：aria-label/title 等来自源码里的硬编码文案，data-placeholder 是输入框占位符。 */
 const ATTRS = ["placeholder", "title", "aria-label", "alt", "aria-description", "data-placeholder"];
@@ -160,8 +161,11 @@ export function activate(context) {
 		node.data = next;
 	}
 
+	function canTranslateAttrs(el) {
+		return !el.closest(SKIP_ATTRS) && !el.parentElement?.closest(OPAQUE_ATTRS);
+	}
+
 	function applyAttrs(el) {
-		if (!el || el.nodeType !== 1 || !el.getAttribute) return;
 		for (const name of ATTRS) {
 			const value = el.getAttribute(name);
 			if (!value) continue;
@@ -179,10 +183,9 @@ export function activate(context) {
 
 	/** 只扫属性的遍历：允许下潜到正文里，因为那里的按钮/输入框带的是界面文案。 */
 	function walkAttrs(node) {
-		if (!node || node.nodeType !== 1) return;
-		applyAttrs(node);
 		// 硬跳过：这些是内容，自己的属性也不动。
 		if (node.matches(SKIP_ATTRS)) return;
+		applyAttrs(node);
 		// 只译自身（svg 的 aria-label 是界面文案），内部不再下潜。
 		if (node.matches(OPAQUE_ATTRS)) return;
 		for (let child = node.firstElementChild; child; child = child.nextElementSibling) walkAttrs(child);
@@ -195,8 +198,8 @@ export function activate(context) {
 			return;
 		}
 		if (root.nodeType !== 1) return;
-		walkAttrs(root);
-		if (root.matches(SKIP_TEXT)) return;
+		if (canTranslateAttrs(root)) walkAttrs(root);
+		if (root.closest(SKIP_TEXT)) return;
 		// 过滤器只负责剪枝，替换动作放在遍历循环里（避免依赖引擎是否执行过滤器回调）。
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
 			acceptNode(node) {
@@ -214,7 +217,7 @@ export function activate(context) {
 			if (record.type === "characterData") {
 				applyText(record.target);
 			} else if (record.type === "attributes") {
-				applyAttrs(record.target);
+				if (canTranslateAttrs(record.target)) applyAttrs(record.target);
 			} else if (record.type === "childList") {
 				for (const node of record.addedNodes) sweep(node);
 			}
@@ -241,6 +244,7 @@ export function activate(context) {
 	function start() {
 		if (started || !document.body) return;
 		started = true;
+		document.documentElement.setAttribute(SYSTEM_FONT_ATTR, "");
 		sweep(document.body);
 		observer = new MutationObserver(onMutations);
 		observer.observe(document.body, {
@@ -260,6 +264,7 @@ export function activate(context) {
 	function stop() {
 		if (!started) return;
 		started = false;
+		document.documentElement.removeAttribute(SYSTEM_FONT_ATTR);
 		if (observer) {
 			observer.disconnect();
 			observer = null;

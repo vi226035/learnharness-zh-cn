@@ -4,9 +4,11 @@ import { translateText } from "../dist/main.js";
 const samples = [
 	["Settings", "设置"],
 	["Community plugins", "社区插件"],
+	["Community catalog", "社区插件目录"],
+	["Exit restricted mode", "退出受限模式"],
 	["Retry activation", "重试激活"],
 	["Cache retention", "缓存保留"],
-	["Ask anything, or press Enter for the next one.", null],
+	["Ask anything, or press Enter for the next one.", "可询问任何内容，或按 Enter 进入下一项。"],
 	["Not in the table at all zzz", null],
 	[", and 3 more", "，还有 3 项"],
 	["12 folders", "12 个文件夹"],
@@ -18,10 +20,6 @@ const samples = [
 let failed = 0;
 for (const [input, expected] of samples) {
 	const actual = translateText(input);
-	if (expected === null) {
-		console.log(`  ${JSON.stringify(input)} → ${JSON.stringify(actual)}  (仅观察)`);
-		continue;
-	}
 	if (actual !== expected) {
 		failed += 1;
 		console.log(`FAIL ${JSON.stringify(input)} → ${JSON.stringify(actual)}，期望 ${JSON.stringify(expected)}`);
@@ -42,4 +40,4 @@ for (const [input] of samples) {
 
 console.log(failed === 0 ? `通过：${samples.length} 个样例` : `失败：${failed} 个样例`);
 console.log(`二次命中：${echo}`);
-process.exitCode = failed === 0 ? 0 : 1;
+process.exitCode = failed === 0 && echo === 0 ? 0 : 1;

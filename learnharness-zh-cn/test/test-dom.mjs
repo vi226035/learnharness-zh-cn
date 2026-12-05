@@ -28,7 +28,8 @@ const { window, document } = parseHTML(`<!doctype html><html><body>
   <div data-streamdown="code-block"><span>Settings</span></div>
   <div class="katex">Settings</div>
   <div contenteditable="true" placeholder="Whatever comes to mind as you read.">Settings</div>
-  <svg aria-label="Plan diagram"><text>Settings</text></svg>
+  <svg aria-label="Plan diagram"><text title="Settings">Settings</text></svg>
+  <div translate="no" title="Settings"><span aria-label="Community plugins">Settings</span></div>
   <textarea placeholder="Settings"></textarea>
   <input placeholder="Settings" title="Community plugins" />
   <p>Drag to pan · scroll to zoom</p>
@@ -124,7 +125,9 @@ function expect(label, actual, expected) {
 
 const text = (sel) => document.querySelector(sel).textContent;
 const attr = (sel, name) => document.querySelector(sel).getAttribute(name);
+const hasSystemFont = () => document.documentElement.hasAttribute("data-lh-zh-cn-system-font");
 
+expect("启用时应用系统字体", hasSystemFont(), true);
 expect("标题", text("h1"), "设置");
 expect("aria-label 属性", attr("button", "aria-label"), "重试激活");
 expect("侧栏文案", text("aside span"), "缓存保留");
@@ -140,6 +143,8 @@ expect("输入区未动", text('[contenteditable="true"]'), "Settings");
 expect("输入区 placeholder", attr('[contenteditable="true"]', "placeholder"), "阅读时的任何想法……");
 expect("svg aria-label", attr("svg", "aria-label"), "计划图");
 expect("svg 内部未动", text("svg text"), "Settings");
+expect("排除容器自身的属性未动", attr('[translate="no"]', "title"), "Settings");
+expect("排除容器内的属性未动", attr('[translate="no"] span', "aria-label"), "Community plugins");
 expect("textarea 正文不动", text("textarea"), "");
 expect("textarea placeholder 可翻译", attr("textarea", "placeholder"), "设置");
 expect("input placeholder", attr("input", "placeholder"), "设置");
@@ -158,6 +163,18 @@ callback([{ type: "childList", addedNodes: [added], target: document.body }]);
 expect("新增节点", added.querySelector("span").textContent, "重试激活");
 expect("新增节点（2）", added.querySelector("span:nth-of-type(2)").textContent, "会话查找");
 
+const protectedArea = document.querySelector('[translate="no"]');
+const protectedChild = document.createElement("span");
+protectedChild.setAttribute("title", "Settings");
+protectedArea.appendChild(protectedChild);
+callback([{ type: "childList", addedNodes: [protectedChild], target: protectedArea }]);
+expect("排除容器内新增节点的属性未动", protectedChild.getAttribute("title"), "Settings");
+
+const svgText = document.querySelector("svg text");
+svgText.setAttribute("title", "Community plugins");
+callback([{ type: "attributes", target: svgText }]);
+expect("SVG 内动态更新的属性未动", svgText.getAttribute("title"), "Community plugins");
+
 // 字符变化：模拟流式文本重渲染。
 const live = document.createElement("span");
 live.textContent = "Settings";
@@ -169,16 +186,19 @@ expect("字符变更", live.textContent, "设置");
 const row = () => (settingsRows && settingsRows[0]) || null;
 if (row()) {
 	row().onChange(false);
+	expect("关闭时撤销系统字体", hasSystemFont(), false);
 	expect("关闭后标题还原", text("h1"), "Settings");
 	expect("关闭后属性还原", attr("input", "placeholder"), "Settings");
 	expect("关闭后发布的值", row().value, false);
 	row().onChange(true);
+	expect("再次开启时应用系统字体", hasSystemFont(), true);
 	expect("再次开启", text("h1"), "设置");
 	expect("再次开启后发布的值", row().value, true);
 }
 
 if (typeof dispose === "function") dispose();
 cleanups.forEach((fn) => fn());
+expect("卸载时撤销系统字体", hasSystemFont(), false);
 expect("dispose 后还原", text("h1"), "Settings");
 expect("dispose 后复数后缀还原", text("#plural"), "7 strands");
 

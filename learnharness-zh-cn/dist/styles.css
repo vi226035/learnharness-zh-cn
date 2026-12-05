@@ -1,0 +1,61 @@
+/* 汉化开启时，为应用界面使用系统字体，并将常用字号各增加 1.5px。 */
+html[data-lh-zh-cn-system-font] body :not(:where(
+	.lh-prose, .lh-prose *,
+	[data-streamdown], [data-streamdown] *,
+	pre, pre *, code, code *, kbd, kbd *, samp, samp *, var, var *,
+	.katex, .katex *, math, math *, svg, svg *,
+	[data-zh-skip], [data-zh-skip] *, [translate="no"], [translate="no"] *
+)) {
+	font-family: system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif !important;
+
+	/* LearnHarness 的字号工具类在构建时已内联，按对应尺寸覆盖，沿用原行高。 */
+	&:is(.text-\[0\.625rem\], .text-\[10px\]) {
+		font-size: 11.5px;
+	}
+
+	&:is(.text-xs, .text-\[11px\]) {
+		font-size: 12.5px;
+	}
+
+	&.text-sm {
+		font-size: 14px;
+	}
+
+	&.text-\[13px\] {
+		font-size: 14.5px;
+	}
+
+	&.text-base {
+		font-size: 15.5px;
+	}
+
+	&.text-\[15px\] {
+		font-size: 16.5px;
+	}
+
+	&.text-lg {
+		font-size: 17.5px;
+	}
+
+	&.text-xl {
+		font-size: 21.5px;
+	}
+
+	&.text-2xl {
+		font-size: 26.5px;
+	}
+
+	&.text-3xl {
+		font-size: 33.5px;
+	}
+
+	&.lh-input {
+		font-size: calc(var(--lh-prose-size, 16px) + 1.5px);
+	}
+
+	@media (min-width: 48rem) {
+		&.md\:text-sm {
+			font-size: 14px;
+		}
+	}
+}
